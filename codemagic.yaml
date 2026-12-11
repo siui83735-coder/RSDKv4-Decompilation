@@ -10,11 +10,10 @@ workflows:
           mkdir -p dependencies/ios
           touch dependencies/ios/Data.rsdk
           
-          # Download official SDL2 iOS xcframework
-          curl -L -o SDL2.dmg https://github.com
-          hdiutil attach SDL2.dmg -mountpoint /Volumes/SDL2
+          curl -L -o SDL2.dmg "https://github.com"
+          hdiutil attach SDL2.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
-          hdiutil detach /Volumes/SDL2
+          hdiutil detach /Volumes/SDL2 -quiet
       - name: Build Unsigned iOS App
         script: |
           xcodebuild \
@@ -38,3 +37,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
