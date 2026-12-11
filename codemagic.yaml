@@ -4,11 +4,17 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     scripts:
-      - name: Initialize submodules and dummy Data.rsdk
+      - name: Setup dependencies and dummy Data.rsdk
         script: |
           git submodule update --init --recursive
           mkdir -p dependencies/ios
           touch dependencies/ios/Data.rsdk
+          
+          # Download official SDL2 iOS xcframework
+          curl -L -o SDL2.dmg https://github.com
+          hdiutil attach SDL2.dmg -mountpoint /Volumes/SDL2
+          cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
+          hdiutil detach /Volumes/SDL2
       - name: Build Unsigned iOS App
         script: |
           xcodebuild \
@@ -17,6 +23,8 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            HEADER_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/SDL2.xcframework/ios-arm64/SDL2.framework/Headers" \
+            FRAMEWORK_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/SDL2.xcframework/ios-arm64" \
             SYMROOT="$CM_BUILD_DIR/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -30,4 +38,3 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
