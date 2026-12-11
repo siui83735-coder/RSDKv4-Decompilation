@@ -15,8 +15,8 @@ workflows:
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
           hdiutil detach /Volumes/SDL2 -quiet
           
-          # Fix RetroEngine.hpp OpenGL/gl.h include for iOS
           sed -i '' 's|#include <OpenGL/gl.h>|#include <OpenGLES/ES3/gl.h>|g' RSDKv4/RetroEngine.hpp
+          sed -i '' '181s|.*|#include <OpenGLES/ES3/glext.h>|' RSDKv4/RetroEngine.hpp
       - name: Build Unsigned iOS App
         script: |
           set -o pipefail
@@ -43,4 +43,5 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
 
