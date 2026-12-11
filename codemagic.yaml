@@ -15,8 +15,7 @@ workflows:
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
           hdiutil detach /Volumes/SDL2 -quiet
           
-          sed -i '' 's|#include <OpenGL/gl.h>|#include <OpenGLES/ES3/gl.h>|g' RSDKv4/RetroEngine.hpp
-          sed -i '' '181s|.*|#include <OpenGLES/ES3/glext.h>|' RSDKv4/RetroEngine.hpp
+          python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
       - name: Build Unsigned iOS App
         script: |
           set -o pipefail
@@ -43,5 +42,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
 
