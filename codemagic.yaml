@@ -10,12 +10,13 @@ workflows:
           mkdir -p dependencies/ios
           touch dependencies/ios/Data.rsdk
           
-          curl -L -o SDL2.dmg "https://github.com/libsdl-org/SDL/releases/download/release-2.28.4/SDL2-2.28.4.dmg"
+          curl -L -o SDL2.dmg "https://github.com"
           hdiutil attach SDL2.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
           hdiutil detach /Volumes/SDL2 -quiet
       - name: Build Unsigned iOS App
         script: |
+          set -o pipefail
           xcodebuild \
             -project "RSDKv4 ios.xcodeproj" \
             -scheme "RSDKv4" \
@@ -28,7 +29,11 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            DEVELOPMENT_TEAM=""
+            DEVELOPMENT_TEAM="" | tee build.log || {
+              echo "=== EXACT ERRORS ==="
+              grep -i "error:" build.log | head -n 10
+              exit 1
+            }
       - name: Package IPA
         script: |
           mkdir -p Payload
@@ -37,3 +42,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
