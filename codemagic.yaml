@@ -10,8 +10,8 @@ workflows:
           mkdir -p dependencies/ios
           touch dependencies/ios/Data.rsdk
           
-          curl -L -o SDL2.dmg "https://github.com"
-          hdiutil attach SDL2.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
+          gh release download release-2.28.4 --repo libsdl-org/SDL --pattern "SDL2-2.28.4.dmg"
+          hdiutil attach SDL2-2.28.4.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
           hdiutil detach /Volumes/SDL2 -quiet
       - name: Build Unsigned iOS App
@@ -42,4 +42,3 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
