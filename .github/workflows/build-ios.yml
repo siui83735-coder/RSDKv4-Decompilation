@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
 
     steps:
       - name: Checkout repository
@@ -13,10 +13,7 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Check Xcode Project Schemes
-        run: xcodebuild -list -project "RSDKv4 ios.xcodeproj"
-
-      - name: Build Unsigned .app
+      - name: Build Unsigned iOS App
         run: |
           SCHEME=$(xcodebuild -list -project "RSDKv4 ios.xcodeproj" | awk '/Schemes:/{getline; gsub(/^[ \t]+|[ \t]+$/, ""); print; exit}')
           echo "Detected Scheme: $SCHEME"
@@ -25,20 +22,22 @@ jobs:
             -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
-            -arch arm64 \
-            -derivedDataPath build \
-            CODE_SIGN_IDENTITY="" \
+            SYMROOT="$PWD/build" \
+            CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM=""
 
-      - name: Package Unsigned IPA
+      - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/*.app Payload/
-          zip -r RSDKv4-Unsigned.ipa Payload
+          APP_PATH=$(find "$PWD/build/Release-iphoneos" -name "*.app" | head -n 1)
+          cp -r "$APP_PATH" Payload/
+          zip -r RSDKv4-iOS.ipa Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: RSDKv4-Unsigned-IPA
-          path: RSDKv4-Unsigned.ipa
+          name: RSDKv4-iOS-IPA
+          path: RSDKv4-iOS.ipa
+
