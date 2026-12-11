@@ -14,6 +14,9 @@ workflows:
           hdiutil attach SDL2-2.28.4.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
           hdiutil detach /Volumes/SDL2 -quiet
+          
+          # Fix RetroEngine.hpp OpenGL/gl.h include for iOS
+          sed -i '' 's|#include <OpenGL/gl.h>|#include <OpenGLES/ES3/gl.h>|g' RSDKv4/RetroEngine.hpp
       - name: Build Unsigned iOS App
         script: |
           set -o pipefail
@@ -23,8 +26,6 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
-            HEADER_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/SDL2.xcframework/ios-arm64/SDL2.framework/Headers" \
-            FRAMEWORK_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/SDL2.xcframework/ios-arm64" \
             SYMROOT="$CM_BUILD_DIR/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -42,3 +43,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
