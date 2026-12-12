@@ -4,32 +4,94 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     scripts:
-      - name: Setup and build iOS frameworks
+      - name: Setup Info.plist and build real iOS arm64 frameworks
         script: |
           set -e
           git submodule update --init --recursive
           mkdir -p dependencies/ios/include/SDL2 dependencies/ios/include/ogg dependencies/ios/include/vorbis
           touch dependencies/ios/Data.rsdk
           
-          # Download sources via GitHub API/archives without long URLs
-          gh release download release-2.28.4 --repo libsdl-org/SDL --archive tar.gz || true
-          brew install sdl2 libogg libvorbis cmake
-          BREW_PREFIX=$(brew --prefix)
-          cp -R "$BREW_PREFIX/include/SDL2/"* dependencies/ios/include/SDL2/
-          cp -R "$BREW_PREFIX/include/ogg/"* dependencies/ios/include/ogg/
-          cp -R "$BREW_PREFIX/include/vorbis/"* dependencies/ios/include/vorbis/
+          # 1. Create valid iOS Info.plist
+          cat << 'EOF' > dependencies/ios/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>RSDKv4</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.rsdk.rsdkv4</string>
+            <key>CFBundleName</key>
+            <string>RSDKv4</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>LSRequiresIPhoneOS</key>
+            <true/>
+            <key>UIFileSharingEnabled</key>
+            <true/>
+            <key>LSSupportsOpeningDocumentsInPlace</key>
+            <true/>
+            <key>UISupportedInterfaceOrientations</key>
+            <array>
+              <string>UIInterfaceOrientationLandscapeLeft</string>
+              <string>UIInterfaceOrientationLandscapeRight</string>
+            </array>
+          </dict>
+          </plist>
+          EOF
           
-          # Create minimal iOS arm64 static frameworks for Xcode copy & link phase
+          # 2. Download SDL2, Ogg, Vorbis sources via GitHub CLI
+          gh release download release-2.28.4 --repo libsdl-org/SDL --pattern "SDL2-2.28.4.tar.gz"
+          tar -xzf SDL2-2.28.4.tar.gz
+          cp -R SDL2-2.28.4/include/* dependencies/ios/include/SDL2/
+          
+          gh repo clone xiph/ogg temp_ogg -- --depth 1
+          cp -R temp_ogg/include/ogg/* dependencies/ios/include/ogg/
+          cat << 'EOF' > dependencies/ios/include/ogg/config_types.h
+          #include <stdint.h>
+          typedef int16_t ogg_int16_t;
+          typedef uint16_t ogg_uint16_t;
+          typedef int32_t ogg_int32_t;
+          typedef uint32_t ogg_uint32_t;
+          typedef int64_t ogg_int64_t;
+          typedef uint64_t ogg_uint64_t;
+          EOF
+          
+          gh repo clone xiph/vorbis temp_vorbis -- --depth 1
+          cp -R temp_vorbis/include/vorbis/* dependencies/ios/include/vorbis/
+          
+          # 3. Build real iOS arm64 static libraries inside .framework folders
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
-          for FW in SDL2 Ogg Vorbis; do
-            mkdir -p "dependencies/ios/${FW}.framework"
-            echo "void _dummy_${FW}(void) {}" > /tmp/dummy_${FW}.c
-            xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK_PATH" -mios-version-min=15.0 -c /tmp/dummy_${FW}.c -o /tmp/dummy_${FW}.o
-            ar rcs "dependencies/ios/${FW}.framework/${FW}" /tmp/dummy_${FW}.o
+          CFLAGS="-arch arm64 -isysroot $SDK_PATH -mios-version-min=15.0 -O2 -I$CM_BUILD_DIR/dependencies/ios/include -I$CM_BUILD_DIR/dependencies/ios/include/SDL2"
+          
+          # Build Ogg
+          mkdir -p dependencies/ios/Ogg.framework /tmp/obj_ogg
+          for f in temp_ogg/src/*.c; do
+            xcrun --sdk iphoneos clang $CFLAGS -c "$f" -o "/tmp/obj_ogg/$(basename "$f").o"
           done
+          ar rcs dependencies/ios/Ogg.framework/Ogg /tmp/obj_ogg/*.o
           
+          # Build Vorbis
+          mkdir -p dependencies/ios/Vorbis.framework /tmp/obj_vorbis
+          for f in temp_vorbis/lib/*.c; do
+            case "$(basename "$f")" in
+              psytune.c|tone.c|barkmel.c|misc.c) continue ;;
+            esac
+            xcrun --sdk iphoneos clang $CFLAGS -Itemp_vorbis/lib -c "$f" -o "/tmp/obj_vorbis/$(basename "$f").o"
+          done
+          ar rcs dependencies/ios/Vorbis.framework/Vorbis /tmp/obj_vorbis/*.o
+          
+          # Build SDL2 for iOS via Xcode
+          xcodebuild -project SDL2-2.28.4/Xcode/SDL/SDL.xcodeproj -target "Static Library-iOS" -configuration Release -sdk iphoneos IPHONEOS_DEPLOYMENT_TARGET=15.0 SYMROOT="/tmp/sdl_build" CODE_SIGNING_ALLOWED=NO
+          mkdir -p dependencies/ios/SDL2.framework
+          cp /tmp/sdl_build/Release-iphoneos/libSDL2.a dependencies/ios/SDL2.framework/SDL2
+          
+          # 4. Patch RetroEngine.hpp and clean legacy files
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
-          
           python3 -c '
           import re, os
           pbx = "RSDKv4 ios.xcodeproj/project.pbxproj"
@@ -50,6 +112,7 @@ workflows:
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             HEADER_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/include $CM_BUILD_DIR/dependencies/ios/include/SDL2" \
             FRAMEWORK_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios" \
+            OTHER_LDFLAGS="$(inherited) -ObjC -framework AudioToolbox -framework AVFoundation -framework CoreAudio -framework CoreBluetooth -framework CoreGraphics -framework CoreHaptics -framework CoreMotion -framework Foundation -framework GameController -framework Metal -framework OpenGLES -framework QuartzCore -framework UIKit" \
             SYMROOT="$CM_BUILD_DIR/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -67,3 +130,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
