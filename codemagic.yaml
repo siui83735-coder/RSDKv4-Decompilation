@@ -11,7 +11,7 @@ workflows:
           mkdir -p dependencies/ios/include/SDL2 dependencies/ios/include/ogg dependencies/ios/include/vorbis
           touch dependencies/ios/Data.rsdk
           
-          # 1. Create valid iOS Info.plist
+          # 1. Create valid iOS Info.plist for main app
           cat << 'EOF' > dependencies/ios/Info.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
@@ -94,6 +94,32 @@ workflows:
           xcodebuild -project SDL2-2.28.4/Xcode/SDL/SDL.xcodeproj -target "Static Library-iOS" -configuration Release -sdk iphoneos IPHONEOS_DEPLOYMENT_TARGET=15.0 GCC_PREPROCESSOR_DEFINITIONS="SDL_VIDEO_RENDER_METAL=0" SYMROOT="/tmp/sdl_build" CODE_SIGNING_ALLOWED=NO
           mkdir -p dependencies/ios/SDL2.framework
           cp /tmp/sdl_build/Release-iphoneos/libSDL2.a dependencies/ios/SDL2.framework/SDL2
+          
+          # Create required Info.plist inside each .framework folder
+          for FW in SDL2 Ogg Vorbis; do
+            cat << EOF > "dependencies/ios/${FW}.framework/Info.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://apple.com">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleExecutable</key>
+            <string>${FW}</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.rsdk.framework.${FW}</string>
+            <key>CFBundleName</key>
+            <string>${FW}</string>
+            <key>CFBundlePackageType</key>
+            <string>FMWK</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>MinimumOSVersion</key>
+            <string>15.0</string>
+          </dict>
+          </plist>
+          EOF
+          done
           
           # 4. Patch RetroEngine.hpp and clean legacy files
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
