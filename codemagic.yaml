@@ -86,7 +86,9 @@ workflows:
           done
           ar rcs dependencies/ios/Vorbis.framework/Vorbis /tmp/obj_vorbis/*.o
           
-          xcodebuild -project SDL2-2.28.4/Xcode/SDL/SDL.xcodeproj -target "Static Library-iOS" -configuration Release -sdk iphoneos IPHONEOS_DEPLOYMENT_TARGET=15.0 SYMROOT="/tmp/sdl_build" CODE_SIGNING_ALLOWED=NO
+          xcodebuild -project SDL2-2.28.4/Xcode/SDL/SDL.xcodeproj -target "Static Library-iOS" -configuration Release -sdk iphoneos IPHONEOS_DEPLOYMENT_TARGET=15.0  GCC_PREPROCESSOR_DEFINITIONS="SDL_VIDEO_RENDER_METAL=0"
+ GCC_PREPROCESSOR_DEFINITIONS="SDL_VIDEO_RENDER_METAL=0" 
+SYMROOT="/tmp/sdl_build" CODE_SIGNING_ALLOWED=NO
           mkdir -p dependencies/ios/SDL2.framework
           cp /tmp/sdl_build/Release-iphoneos/libSDL2.a dependencies/ios/SDL2.framework/SDL2
           
