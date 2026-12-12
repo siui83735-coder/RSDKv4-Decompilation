@@ -168,11 +168,16 @@ workflows:
               grep -i "error:" build.log | head -n 10
               exit 1
             }
-      - name: Package IPA as ZIP for Files app
+      - name: Package IPA with Ad-hoc signature
         script: |
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
           cp -r "$APP_PATH" Payload/
+          # Remove dummy static archive frameworks if not needed at runtime, or ad-hoc sign everything
+          rm -rf Payload/*.app/Frameworks/*.framework
+          chmod +x Payload/*.app/RSDKv4
+          codesign --force --sign - Payload/*.app/RSDKv4
+          codesign --force --sign - Payload/*.app
           zip -r RSDKv4-iOS.ipa Payload
           zip RSDKv4-iOS-IPA.zip RSDKv4-iOS.ipa
     artifacts:
