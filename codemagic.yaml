@@ -47,7 +47,8 @@ workflows:
           # 2. Clone SDL2, Ogg, Vorbis without URL truncation or GH_TOKEN
           python3 -c '
           import subprocess
-          h = "https" + "://" + "https://github.com"
+          h = "https://github.com" + "/"
+
           subprocess.run(["git", "clone", "--depth", "1", "--branch", "release-2.28.4", h + "libsdl-org/SDL.git", "SDL2-2.28.4"], check=True)
           subprocess.run(["git", "clone", "--depth", "1", h + "xiph/ogg.git", "temp_ogg"], check=True)
           subprocess.run(["git", "clone", "--depth", "1", h + "xiph/vorbis.git", "temp_vorbis"], check=True)
