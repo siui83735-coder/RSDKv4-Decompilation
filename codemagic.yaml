@@ -168,11 +168,12 @@ workflows:
               grep -i "error:" build.log | head -n 10
               exit 1
             }
-      - name: Package IPA
+      - name: Package IPA as ZIP for Files app
         script: |
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
           cp -r "$APP_PATH" Payload/
           zip -r RSDKv4-iOS.ipa Payload
+          zip RSDKv4-iOS-IPA.zip RSDKv4-iOS.ipa
     artifacts:
-      - RSDKv4-iOS.ipa
+      - RSDKv4-iOS-IPA.zip
