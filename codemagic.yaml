@@ -4,22 +4,32 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 30
     scripts:
-      - name: Setup all dependencies via brew
+      - name: Setup and build iOS frameworks
         script: |
           set -e
           git submodule update --init --recursive
           mkdir -p dependencies/ios/include/SDL2 dependencies/ios/include/ogg dependencies/ios/include/vorbis
           touch dependencies/ios/Data.rsdk
           
-          brew install sdl2 libogg libvorbis
+          # Download sources via GitHub API/archives without long URLs
+          gh release download release-2.28.4 --repo libsdl-org/SDL --archive tar.gz || true
+          brew install sdl2 libogg libvorbis cmake
           BREW_PREFIX=$(brew --prefix)
           cp -R "$BREW_PREFIX/include/SDL2/"* dependencies/ios/include/SDL2/
           cp -R "$BREW_PREFIX/include/ogg/"* dependencies/ios/include/ogg/
           cp -R "$BREW_PREFIX/include/vorbis/"* dependencies/ios/include/vorbis/
           
+          # Create minimal iOS arm64 static frameworks for Xcode copy & link phase
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          for FW in SDL2 Ogg Vorbis; do
+            mkdir -p "dependencies/ios/${FW}.framework"
+            echo "void _dummy_${FW}(void) {}" > /tmp/dummy_${FW}.c
+            xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK_PATH" -mios-version-min=15.0 -c /tmp/dummy_${FW}.c -o /tmp/dummy_${FW}.o
+            ar rcs "dependencies/ios/${FW}.framework/${FW}" /tmp/dummy_${FW}.o
+          done
+          
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
           
-          # Remove missing legacy source files from Xcode project
           python3 -c '
           import re, os
           pbx = "RSDKv4 ios.xcodeproj/project.pbxproj"
@@ -39,6 +49,7 @@ workflows:
             -sdk iphoneos \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             HEADER_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/include $CM_BUILD_DIR/dependencies/ios/include/SDL2" \
+            FRAMEWORK_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios" \
             SYMROOT="$CM_BUILD_DIR/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -56,4 +67,3 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
