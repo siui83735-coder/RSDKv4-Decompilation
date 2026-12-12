@@ -18,6 +18,17 @@ workflows:
           cp -R "$BREW_PREFIX/include/vorbis/"* dependencies/ios/include/vorbis/
           
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
+          
+          # Remove missing legacy source files from Xcode project
+          python3 -c '
+          import re, os
+          pbx = "RSDKv4 ios.xcodeproj/project.pbxproj"
+          s = open(pbx).read()
+          for f in re.findall(r"([A-Za-z0-9_]+\.(?:cpp|c|m|mm))", s):
+              if not os.path.exists("RSDKv4/" + f) and not os.path.exists(f):
+                  s = "\n".join(line for line in s.splitlines() if f not in line)
+          open(pbx, "w").write(s)
+          '
       - name: Build Unsigned iOS App
         script: |
           set -o pipefail
