@@ -13,8 +13,7 @@ workflows:
           gh release download release-2.28.4 --repo libsdl-org/SDL --pattern "SDL2-2.28.4.dmg"
           hdiutil attach SDL2-2.28.4.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
-          SDL_HEADERS=$(find /Volumes/SDL2/SDL2.xcframework -path "*iphoneos*/Headers" -o -path "*ios-arm64*/Headers" | head -n 1)
-          cp -R "$SDL_HEADERS"/* dependencies/ios/include/SDL2/
+          find /Volumes/SDL2/SDL2.xcframework -name "*.h" -exec cp {} dependencies/ios/include/SDL2/ \;
           hdiutil detach /Volumes/SDL2 -quiet
           
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
@@ -46,5 +45,4 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
 
