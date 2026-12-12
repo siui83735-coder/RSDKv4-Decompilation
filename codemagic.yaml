@@ -7,12 +7,13 @@ workflows:
       - name: Setup dependencies and dummy Data.rsdk
         script: |
           git submodule update --init --recursive
-          mkdir -p dependencies/ios
+          mkdir -p dependencies/ios/include/SDL2
           touch dependencies/ios/Data.rsdk
           
           gh release download release-2.28.4 --repo libsdl-org/SDL --pattern "SDL2-2.28.4.dmg"
           hdiutil attach SDL2-2.28.4.dmg -mountpoint /Volumes/SDL2 -nobrowse -quiet
           cp -R /Volumes/SDL2/SDL2.xcframework dependencies/ios/
+          cp -R /Volumes/SDL2/SDL2.xcframework/ios-arm64/SDL2.framework/Headers/* dependencies/ios/include/SDL2/
           hdiutil detach /Volumes/SDL2 -quiet
           
           python3 -c 'p="RSDKv4/RetroEngine.hpp"; s=open(p).read().replace("OpenGL/gl.h","OpenGLES/ES3/gl.h").replace("OpenGL/glext.h","OpenGLES/ES3/glext.h"); open(p,"w").write(s)'
@@ -25,6 +26,8 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            HEADER_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/include $CM_BUILD_DIR/dependencies/ios/include/SDL2" \
+            FRAMEWORK_SEARCH_PATHS="$(inherited) $CM_BUILD_DIR/dependencies/ios/SDL2.xcframework/ios-arm64" \
             SYMROOT="$CM_BUILD_DIR/build" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
@@ -42,4 +45,5 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
+
 
