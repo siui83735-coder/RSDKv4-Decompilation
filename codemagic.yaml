@@ -49,7 +49,7 @@ workflows:
           import subprocess
           h = "https://github.com" + "/"
 
-          subprocess.run(["git", "clone", "--depth", "1", "--branch", "release-2.28.4", h + "libsdl-org/SDL.git", "SDL2-2.28.4"], check=True)
+          subprocess.run(["git", "clone", "--depth", "1", "--branch", "release-2.32.2", h + "libsdl-org/SDL.git", "SDL2-2.28.4"], check=True)
           subprocess.run(["git", "clone", "--depth", "1", h + "xiph/ogg.git", "temp_ogg"], check=True)
           subprocess.run(["git", "clone", "--depth", "1", h + "xiph/vorbis.git", "temp_vorbis"], check=True)
           '
