@@ -44,12 +44,16 @@ workflows:
           </plist>
           EOF
           
-          # 2. Download SDL2, Ogg, Vorbis sources via GitHub CLI
-          gh release download release-2.28.4 --repo libsdl-org/SDL --pattern "SDL2-2.28.4.tar.gz"
-          tar -xzf SDL2-2.28.4.tar.gz
-          cp -R SDL2-2.28.4/include/* dependencies/ios/include/SDL2/
+          # 2. Clone SDL2, Ogg, Vorbis without URL truncation or GH_TOKEN
+          python3 -c '
+          import subprocess
+          h = "https" + "://" + "https://github.com"
+          subprocess.run(["git", "clone", "--depth", "1", "--branch", "release-2.28.4", h + "libsdl-org/SDL.git", "SDL2-2.28.4"], check=True)
+          subprocess.run(["git", "clone", "--depth", "1", h + "xiph/ogg.git", "temp_ogg"], check=True)
+          subprocess.run(["git", "clone", "--depth", "1", h + "xiph/vorbis.git", "temp_vorbis"], check=True)
+          '
           
-          gh repo clone xiph/ogg temp_ogg -- --depth 1
+          cp -R SDL2-2.28.4/include/* dependencies/ios/include/SDL2/
           cp -R temp_ogg/include/ogg/* dependencies/ios/include/ogg/
           cat << 'EOF' > dependencies/ios/include/ogg/config_types.h
           #include <stdint.h>
@@ -60,22 +64,18 @@ workflows:
           typedef int64_t ogg_int64_t;
           typedef uint64_t ogg_uint64_t;
           EOF
-          
-          gh repo clone xiph/vorbis temp_vorbis -- --depth 1
           cp -R temp_vorbis/include/vorbis/* dependencies/ios/include/vorbis/
           
           # 3. Build real iOS arm64 static libraries inside .framework folders
           SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
           CFLAGS="-arch arm64 -isysroot $SDK_PATH -mios-version-min=15.0 -O2 -I$CM_BUILD_DIR/dependencies/ios/include -I$CM_BUILD_DIR/dependencies/ios/include/SDL2"
           
-          # Build Ogg
           mkdir -p dependencies/ios/Ogg.framework /tmp/obj_ogg
           for f in temp_ogg/src/*.c; do
             xcrun --sdk iphoneos clang $CFLAGS -c "$f" -o "/tmp/obj_ogg/$(basename "$f").o"
           done
           ar rcs dependencies/ios/Ogg.framework/Ogg /tmp/obj_ogg/*.o
           
-          # Build Vorbis
           mkdir -p dependencies/ios/Vorbis.framework /tmp/obj_vorbis
           for f in temp_vorbis/lib/*.c; do
             case "$(basename "$f")" in
@@ -85,7 +85,6 @@ workflows:
           done
           ar rcs dependencies/ios/Vorbis.framework/Vorbis /tmp/obj_vorbis/*.o
           
-          # Build SDL2 for iOS via Xcode
           xcodebuild -project SDL2-2.28.4/Xcode/SDL/SDL.xcodeproj -target "Static Library-iOS" -configuration Release -sdk iphoneos IPHONEOS_DEPLOYMENT_TARGET=15.0 SYMROOT="/tmp/sdl_build" CODE_SIGNING_ALLOWED=NO
           mkdir -p dependencies/ios/SDL2.framework
           cp /tmp/sdl_build/Release-iphoneos/libSDL2.a dependencies/ios/SDL2.framework/SDL2
@@ -130,4 +129,3 @@ workflows:
           zip -r RSDKv4-iOS.ipa Payload
     artifacts:
       - RSDKv4-iOS.ipa
-
