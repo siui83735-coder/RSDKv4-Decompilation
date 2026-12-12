@@ -168,17 +168,23 @@ workflows:
               grep -i "error:" build.log | head -n 10
               exit 1
             }
-      - name: Package IPA with Ad-hoc signature
+      - name: Package IPA with exact executable name
         script: |
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
           cp -r "$APP_PATH" Payload/
-          rm -rf Payload/*.app/Frameworks/*.framework
-          chmod +x Payload/*.app/RSDKv4
-          codesign --force --sign - Payload/*.app/RSDKv4
-          codesign --force --sign - Payload/*.app
+          APP_DIR=$(find Payload -name "*.app" | head -n 1)
+          rm -rf "$APP_DIR/Frameworks"/*.framework
+          
+          # Find the actual Mach-O binary inside .app and rename/match Info.plist
+          BIN_FILE=$(find "$APP_DIR" -maxdepth 1 -type f ! -name "*.*" | head -n 1)
+          echo "Detected binary: $BIN_FILE"
+          mv "$BIN_FILE" "$APP_DIR/RSDKv4"
+          chmod +x "$APP_DIR/RSDKv4"
+          
+          codesign --force --sign - "$APP_DIR/RSDKv4"
+          codesign --force --sign - "$APP_DIR"
           zip -r RSDKv4-iOS.ipa Payload
           zip RSDKv4-iOS-IPA.zip RSDKv4-iOS.ipa
     artifacts:
       - RSDKv4-iOS-IPA.zip
-
