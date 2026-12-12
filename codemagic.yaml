@@ -173,7 +173,6 @@ workflows:
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
           cp -r "$APP_PATH" Payload/
-          # Remove dummy static archive frameworks if not needed at runtime, or ad-hoc sign everything
           rm -rf Payload/*.app/Frameworks/*.framework
           chmod +x Payload/*.app/RSDKv4
           codesign --force --sign - Payload/*.app/RSDKv4
@@ -182,3 +181,4 @@ workflows:
           zip RSDKv4-iOS-IPA.zip RSDKv4-iOS.ipa
     artifacts:
       - RSDKv4-iOS-IPA.zip
+
