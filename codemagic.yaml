@@ -168,7 +168,7 @@ workflows:
               grep -i "error:" build.log | head -n 10
               exit 1
             }
-      - name: Package IPA with exact executable name
+      - name: Package IPA with real Mach-O binary
         script: |
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
@@ -176,10 +176,12 @@ workflows:
           APP_DIR=$(find Payload -name "*.app" | head -n 1)
           rm -rf "$APP_DIR/Frameworks"/*.framework
           
-          # Find the actual Mach-O binary inside .app and rename/match Info.plist
-          BIN_FILE=$(find "$APP_DIR" -maxdepth 1 -type f ! -name "*.*" | head -n 1)
-          echo "Detected binary: $BIN_FILE"
-          mv "$BIN_FILE" "$APP_DIR/RSDKv4"
+          # Find the real Mach-O binary (>100KB, excluding PkgInfo)
+          BIN_FILE=$(find "$APP_DIR" -maxdepth 1 -type f ! -name "PkgInfo" ! -name "*.*" -size +100k | head -n 1)
+          echo "Detected real binary: $BIN_FILE"
+          if [ "$BIN_FILE" != "$APP_DIR/RSDKv4" ]; then
+            mv "$BIN_FILE" "$APP_DIR/RSDKv4"
+          fi
           chmod +x "$APP_DIR/RSDKv4"
           
           codesign --force --sign - "$APP_DIR/RSDKv4"
