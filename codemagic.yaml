@@ -170,15 +170,31 @@ workflows:
             }
       - name: Package IPA with real Mach-O binary
         script: |
+          set -e
           mkdir -p Payload
           APP_PATH=$(find "$CM_BUILD_DIR/build/Release-iphoneos" -name "*.app" | head -n 1)
           cp -r "$APP_PATH" Payload/
           APP_DIR=$(find Payload -name "*.app" | head -n 1)
           rm -rf "$APP_DIR/Frameworks"/*.framework
           
-          # Find the real Mach-O binary (>100KB, excluding PkgInfo)
-          BIN_FILE=$(find "$APP_DIR" -maxdepth 1 -type f ! -name "PkgInfo" ! -name "*.*" -size +100k | head -n 1)
-          echo "Detected real binary: $BIN_FILE"
+          echo "=== APP CONTENTS ==="
+          ls -lh "$APP_DIR"
+          
+          # Find the actual Mach-O executable using `file` command
+          BIN_FILE=""
+          for f in "$APP_DIR"/*; do
+            if [ -f "$f" ] && file "$f" | grep -q "Mach-O"; then
+              BIN_FILE="$f"
+              break
+            fi
+          done
+          
+          echo "Found Mach-O binary: $BIN_FILE"
+          if [ -z "$BIN_FILE" ]; then
+            echo "ERROR: No Mach-O binary found inside $APP_DIR"
+            exit 1
+          fi
+          
           if [ "$BIN_FILE" != "$APP_DIR/RSDKv4" ]; then
             mv "$BIN_FILE" "$APP_DIR/RSDKv4"
           fi
