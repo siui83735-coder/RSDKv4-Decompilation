@@ -1,0 +1,35 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build RSDKv4 Unsigned IPA
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Initialize submodules
+        script: |
+          git submodule update --init --recursive
+      - name: Build unsigned iOS app
+        script: |
+          xcodebuild \
+            -project "RSDKv4 ios.xcodeproj" \
+            -scheme "RSDKv4" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath ./build_out \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=13.0 \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+      - name: Package IPA
+        script: |
+          mkdir -p Payload
+          APP_PATH=$(find ./build_out/Build/Products/Release-iphoneos -name "*.app" | head -n 1)
+          echo "Found app at: $APP_PATH"
+          cp -R "$APP_PATH" Payload/
+          zip -r RSDKv4-iOS.ipa Payload
+    artifacts:
+      - RSDKv4-iOS.ipa
