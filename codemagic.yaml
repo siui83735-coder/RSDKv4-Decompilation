@@ -6,12 +6,13 @@ workflows:
     environment:
       xcode: latest
     scripts:
-      - name: Initialize submodules and placeholders
+      - name: Initialize submodules and patch iOS OpenGL header
         script: |
           git submodule update --init --recursive
           mkdir -p dependencies/ios
           touch dependencies/ios/Data.rsdk
-          ls -la dependencies/ios
+          sed -i '' 's|#include <OpenGL/gl.h>|#include <OpenGLES/ES2/gl.h>|g' RSDKv4/RetroEngine.hpp
+          sed -i '' 's|#include <OpenGL/glu.h>||g' RSDKv4/RetroEngine.hpp
       - name: Build unsigned iOS app
         script: |
           set -o pipefail
@@ -24,6 +25,7 @@ workflows:
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=NO \
             IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            OTHER_LDFLAGS="-framework OpenGLES -framework AudioToolbox -framework CoreAudio -framework CoreGraphics -framework CoreMotion -framework Foundation -framework GameController -framework Metal -framework QuartzCore -framework UIKit" \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
